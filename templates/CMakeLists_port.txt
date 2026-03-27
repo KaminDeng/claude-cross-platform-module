@@ -1,0 +1,41 @@
+# CMakeLists_port.txt — port/<platform>/CMakeLists.txt 模板
+#
+# 规则：
+#   - 此文件负责所有平台差异（flags、defines、link libs）
+#   - 必须提供 libname_port_impl STATIC target
+#   - 核心库不设任何平台 flags
+
+# ── Port 实现 ──────────────────────────────────────────────────────────────
+add_library(libname_port_impl STATIC
+    libname_port_impl.c
+)
+
+target_include_directories(libname_port_impl
+    PUBLIC  ${CMAKE_CURRENT_SOURCE_DIR}/../../include   # libname_port.h
+)
+
+# ── 平台特有 defines（在此集中，不要放在 root CMakeLists）────────────────
+target_compile_definitions(libname_port_impl PRIVATE
+    # 示例（按实际需要取消注释）：
+    # _POSIX_C_SOURCE=200809L      # POSIX 端口
+    # LIBNAME_PORT_FREERTOS=1      # FreeRTOS 端口
+)
+
+# ── 平台特有链接库────────────────────────────────────────────────────────
+# POSIX hosted 端口：
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(libname_port_impl PUBLIC pthread rt)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")   # macOS
+    target_link_libraries(libname_port_impl PUBLIC pthread)
+endif()
+
+# FreeRTOS 端口：
+# target_link_libraries(libname_port_impl PUBLIC freertos_kernel freertos_config)
+
+# BSP 端口（裸机）：
+# target_link_libraries(libname_port_impl PUBLIC board_bsp)
+
+# ── 单个源文件需要不同 C 标准时（如 C11 stdatomic）────────────────────────
+# set_source_files_properties(libname_port_impl.c
+#     PROPERTIES COMPILE_OPTIONS "-std=c11"
+# )

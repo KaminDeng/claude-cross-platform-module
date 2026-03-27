@@ -1,0 +1,30 @@
+# CMakeLists_lib.txt — 库核心 CMakeLists.txt 模板
+#
+# 规则：
+#   - 库本身零平台 flags
+#   - port 实现由外部 libname_port_impl target 注入
+#   - 所有平台差异在 port/<platform>/CMakeLists.txt 中处理
+
+cmake_minimum_required(VERSION 3.16)
+
+# ── 核心库 ────────────────────────────────────────────────────────────────
+add_library(libname STATIC
+    src/libname.c
+    # 添加更多源文件
+)
+
+target_include_directories(libname
+    PUBLIC  include          # libname.h, libname_compat.h, libname_port.h
+    PRIVATE src              # 内部实现头文件
+)
+
+# Port 实现由 port/<platform>/CMakeLists.txt 提供的 libname_port_impl target 注入
+# 调用方需在 include 本文件之前先 add_subdirectory(port/<platform>)
+target_link_libraries(libname
+    PRIVATE libname_port_impl
+)
+
+# ── 测试（可选）────────────────────────────────────────────────────────────
+if(BUILD_TESTING)
+    add_subdirectory(test)
+endif()
