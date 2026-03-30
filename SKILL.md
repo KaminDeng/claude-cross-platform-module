@@ -21,7 +21,7 @@ libname/
   include/
     libname.h              # 公开 API（零平台依赖）
     libname_compat.h       # 编译器兼容宏（自包含，无外部依赖）
-    libname_port.h         # Port 接口模板（含 #error 哨兵）
+    libname_port.h         # Port 接口声明（纯接口，无实现代码）
   src/
     libname.c              # 核心实现（零平台 API 调用）
   port/
@@ -68,7 +68,7 @@ libname/
 
 **规范**：
 1. `libname_port.h` 是**纯接口声明**，无实现代码
-2. 所有接口函数必须有 `#error` 哨兵注释说明"必须由 port 实现"
+2. 所有接口函数必须有清晰的 doxygen 文档；`#error` 哨兵仅放在 `port/template/libname_port_impl.c` 中
 3. Port 实现文件提供 `libname_port_impl` CMake STATIC target
 4. 核心库 `target_link_libraries(libname PRIVATE libname_port_impl)`
 
@@ -131,6 +131,58 @@ target_include_directories(libname PUBLIC include)
 target_link_libraries(libname PRIVATE libname_port_impl)
 ```
 
+**产品级 CMakeLists.txt 组装示例**：
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(myproduct C)
+
+# ── 全局编译标准与警告（root 层职责）──
+set(CMAKE_C_STANDARD 99)
+add_compile_options(-Wall -Wextra -Werror)
+
+# ── 可选：Sanitizer（仅 hosted 构建）──
+option(ENABLE_ASAN "Enable AddressSanitizer" OFF)
+if(ENABLE_ASAN)
+    add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address)
+endif()
+
+# ── 选择 port 实现（产品层职责）──
+set(LIBNAME_PORT "posix" CACHE STRING "Port implementation: posix | cmsis_os2 | bare_metal")
+add_subdirectory(libname/port/${LIBNAME_PORT})   # 提供 libname_port_impl target
+
+# ── 添加库 ──
+add_subdirectory(libname)                         # 自动链接 libname_port_impl
+```
+
+---
+
+## 必须文件 3：CLAUDE.md
+
+每个模块根目录放置 `CLAUDE.md`，供 AI 辅助开发时加载上下文。模板内容：
+
+```
+# libname
+
+## 概述
+一句话描述本模块功能和定位。
+
+## 构建
+- 编译：`cmake -B build && cmake --build build`
+- 测试：`ctest --test-dir build`
+- 平台选择：`cmake -B build -DLIBNAME_PORT=posix`
+
+## 架构约束
+- src/ 内禁止任何平台 API 调用，所有平台依赖必须经 port 层
+- 类型规范遵循 SKILL.md 固定宽度类型策略
+- 新增 port 函数必须同步更新 libname_port.h 和所有 port 实现
+
+## 当前 Port 实现
+- posix：Linux/macOS（已完成）
+- cmsis_os2：Cortex-M + CMSIS-OS2（已完成/进行中/未开始）
+- bare_metal：裸机（已完成/进行中/未开始）
+```
+
 ---
 
 ## 改造检查清单（迁移现有库时逐项核对）
@@ -151,7 +203,7 @@ target_link_libraries(libname PRIVATE libname_port_impl)
 
 ### Port 层隔离
 - [ ] `src/` 内无任何 RTOS/POSIX/硬件 API 调用
-- [ ] `include/libname_port.h` 是纯接口（含 `#error` 哨兵）
+- [ ] `include/libname_port.h` 是纯接口声明（含 doxygen 文档，无 `#error`）
 - [ ] `port/template/` 提供带 `#error` 的空实现参考
 - [ ] Port CMakeLists 提供 `libname_port_impl` STATIC target
 - [ ] 核心 CMakeLists 通过 `libname_port_impl` 注入 port
@@ -192,7 +244,7 @@ target_link_libraries(libname PRIVATE libname_port_impl)
 ## 参考模板文件
 
 - `templates/libname_compat.h` — 完整 compat 宏模板（含注释）
-- `templates/libname_port.h` — 完整 port 接口模板（含 #error 哨兵）
-- `templates/libname_port_impl.c` — Port 实现空模板
+- `templates/libname_port.h` — 完整 port 接口声明（纯函数原型 + doxygen 文档）
+- `templates/libname_port_impl.c` — Port 实现空模板（含 #error 哨兵）
 - `templates/CMakeLists_lib.txt` — 库 CMakeLists 模板
 - `templates/CMakeLists_port.txt` — Port CMakeLists 模板
